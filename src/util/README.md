@@ -1,6 +1,6 @@
-# Utility pipelines and reset buffering
+# Utility pipelines and resets
 
-Small synchronous components for delaying data and distributing reset.
+Small components for delaying data, distributing reset, and extending reset pulses.
 `util.rtl` depends on `std.rtl` for parameter validation.
 
 ## Contents
@@ -10,6 +10,7 @@ Small synchronous components for delaying data and distributing reset.
 | `util_pipe` | Resettable data pipeline with shift-register extraction disabled |
 | `util_delay` | Resettable delay line allowing the synthesis tool to choose its implementation |
 | `util_reset_buffer` | Synchronous reset pipeline with complementary output polarities |
+| `util_reset_stretch` | Asynchronous-assert reset with a configurable minimum hold interval |
 
 ## Data pipelines
 
@@ -49,6 +50,26 @@ This component assumes the input reset is already fully synchronous to
 `clk`. Use the [sync library](../sync/README.md) when reset synchronization
 or asynchronous assertion is required.
 
+## Reset stretcher
+
+`util_reset_stretch` takes `clk`, active-high `rst_in`, and active-high `rst_out`.
+It asserts the output asynchronously, including for an input pulse shorter than
+a clock period or while the clock is stopped. Input deassertion must already be
+synchronized to `clk`; use `sync_areset` or `sync_reset` ahead of this component
+when crossing clock domains. The stretcher performs no metastability retiming
+and applies no timing exceptions.
+
+`HOLD_CYCLES` defaults to `8` and must be positive. Every input assertion reloads
+the hold interval. After input release, the output remains asserted through the
+next `HOLD_CYCLES` rising edges and releases on the following edge. This supplies
+at least `HOLD_CYCLES` complete clock periods of extension, including for release
+immediately before an edge. Holding the input high holds the output indefinitely;
+reasserting during the countdown restarts the full interval. A stopped clock
+pauses the countdown. Counter and output initialize with reset asserted.
+
+For a minimum time requirement, choose a cycle count using the fastest possible
+clock frequency. The interval counts clock cycles rather than elapsed wall time.
+
 ## Verification
 
 The SVUnit suites check exact data latency, zero-depth bypass, reset
@@ -58,8 +79,14 @@ nonzero reset values. Reset-buffer tests check startup behavior before
 the first DUT clock edge, both initial reset states, assertion and
 deassertion latency, and complementary output polarities.
 
-Stimulus and monitoring use clocking blocks. The tests verify functional
-behavior; synthesis attributes and physical reset-tree implementation are
+Pipeline and reset-buffer stimulus and monitoring use clocking blocks.
+The reset-stretcher suite covers minimum hold counts, power-of-two and
+non-power-of-two counts, startup, sustained and repeated assertions, short pulses
+without a running clock, clock stalls and randomized requests. Asynchronous
+stimulus is applied between clock edges.
+
+The tests verify functional behavior; synthesis attributes and physical
+reset-tree implementation are
 outside their scope.
 
 Run from this directory:
@@ -73,3 +100,12 @@ make regression
 ```
 
 Pass `waves=ON` to capture a waveform, or `SEED=N` to fix the random seed.
+
+The `build/util_reset_stretch` OOC synthesis/optimization build contains
+hold counts 1, 8, 19 and 32 following a reset synchronizer. Its default clock
+period is 2 ns; implementation-specific frequency checks can override
+`CONSTRAINTS_XDC_USER` with a suitable clock XDC.
+
+```sh
+make -C build/util_reset_stretch
+```
