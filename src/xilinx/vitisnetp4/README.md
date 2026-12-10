@@ -14,6 +14,7 @@ table programming, and counter/register access.
 | `xilinx.vitisnetp4.verif` | Verification package containing `xilinx_vitisnetp4_agent` |
 | `xilinx.vitisnetp4.forward.ip` | IP generated from the vendor's forwarding P4 example |
 | `forward/tests/` | SVUnit control-plane integration suite |
+| `p4bm/` | Packet-level P4 behavioral-model example with a C++ extern |
 | `standalone/` | Separate Vivado/xsim demonstration with a local P4 program and extern model |
 
 The managed components use the configured Vivado installation's VitisNetP4
@@ -102,6 +103,22 @@ commands include table add/modify/delete/clear, counter and register
 reads/writes/resets, and reset of the complete driver-managed state.
 `set_debug_level()` controls the agent's diagnostic detail; the vendor
 library can also emit its own messages.
+
+## Behavioral-model example
+
+With the Vivado and Vitis environment set up, run this command from this directory:
+
+```sh
+make -C p4bm test
+```
+
+The P4 program parses an Ethernet frame and passes its sequence byte to a C++
+extern. The test compares the entire returned frame with a golden fixture
+whose sequence byte is incremented. The example uses
+[`p4bm_compile.mk`](../../../scripts/Makefiles/p4bm_compile.mk) to rebuild the JSON
+and extern library when the Vivado toolchain changes. The extern takes a header
+argument on older releases and field arguments on Vivado 2026.2. Generated
+files are in `p4bm/.out/`.
 
 ## Standalone demonstration
 
