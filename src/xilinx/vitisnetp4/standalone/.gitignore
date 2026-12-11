@@ -1,3 +1,4 @@
+.out/
 .Xil/
 ip_proj/**
 vitis_net_p4_0/**
