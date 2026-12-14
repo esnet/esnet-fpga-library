@@ -140,7 +140,7 @@ EXT_LIBS += \
     unisims_macro \
     xpm
 else
-ifeq ($(VIVADO_ACTIVE_VERSION__MAJOR),2026.1)
+ifneq ($(filter 2026.1 2026.2,$(VIVADO_ACTIVE_VERSION__MAJOR)),)
 IP_SIM_INC_DIRS += \
      $(VITISNETP4_IP_NAME)/hdl \
      $(VITISNETP4_IP_NAME)/hdl/include \
