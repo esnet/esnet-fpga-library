@@ -155,6 +155,11 @@ module test;
     // Execute sim
     //===================================
     initial begin
+        #1ms;
+        $fatal(1, "Standalone simulation timed out");
+    end
+
+    initial begin
         idle();
         s_axis_aresetn = 1'b0;
         s_axi_aresetn = 1'b0;
@@ -169,21 +174,13 @@ module test;
         $display($sformatf("[%0t] Writing table rules...", $time));
         add_rules();
         fork
-            begin
-                fork
-                    send_packet({>>byte{ipv4_tcp_pkt}});
-                    receive_packet();
-                join
-            end
-            begin
-                #1us;
-                $display($sformatf("[%0t] Timeout.", $time));
-            end
-        join_any
-        disable fork;
+            send_packet({>>byte{ipv4_tcp_pkt}});
+            receive_packet({>>byte{ipv4_tcp_pkt}});
+        join
         #100ns;
         $display($sformatf("[%0t] Done.", $time));
         vitisnetp4_drv.cleanup();
+        $display("PASS: standalone packet matched");
         $finish;
     end
     assign cam_mem_aresetn = s_axis_aresetn;
@@ -259,7 +256,7 @@ module test;
         s_axis_tdata <= 'x;
     endtask
 
-    task receive_packet();
+    task receive_packet(input byte expected[]);
         automatic byte __pkt[$];
         automatic bit eop = 0;
         automatic int byte_idx = 0;
@@ -278,6 +275,11 @@ module test;
         m_axis_tready <= 1'b0;
         $display($sformatf("[%0t] Received packet:",$time));
         $display(string_pkg::byte_array_to_string(__pkt));
+        if (__pkt.size() != expected.size())
+            $fatal(1, "Expected %0d packet bytes, received %0d", expected.size(), __pkt.size());
+        foreach (expected[i])
+            if (__pkt[i] !== expected[i])
+                $fatal(1, "Packet byte %0d: expected %02h, received %02h", i, expected[i], __pkt[i]);
     endtask
 
     // Export AXI-L accessors to VitisNetP4 shared library
@@ -305,7 +307,7 @@ module test;
         s_axi_bready <= 1'b1;
         do @(posedge s_axi_aclk); while (!s_axi_bvalid);
         s_axi_bready <= 1'b0;
-        if (s_axi_bresp != 2'b00) $error("Bad AXI-L write");
+        if (s_axi_bresp != 2'b00) $fatal(1, "Bad AXI-L write");
     endtask
 
     export "DPI-C" task axi_lite_rd;
@@ -320,7 +322,7 @@ module test;
         do @(posedge s_axi_aclk); while (!s_axi_rvalid);
         s_axi_rready <= 1'b0;
         data = s_axi_rdata;
-        if (s_axi_rresp != 2'b00) $error("Bad AXI-L read");
+        if (s_axi_rresp != 2'b00) $fatal(1, "Bad AXI-L read");
     endtask
 
     task add_rules();

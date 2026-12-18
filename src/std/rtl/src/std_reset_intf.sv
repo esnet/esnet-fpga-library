@@ -60,25 +60,20 @@ interface std_reset_intf #(
         reset = DEASSERT_VALUE;
     endtask
 
-    task wait_ready(output bit _timeout, input int TIMEOUT=0);
-        automatic bit __timeout = 1'b0;
-        fork
-            begin
-                fork
-                    begin
-                        wait(cb.ready);
-                    end
-                    begin
-                        if (TIMEOUT > 0) begin
-                            _wait(TIMEOUT);
-                            __timeout = 1'b1;
-                        end else forever _wait(1);
-                    end
-                join_any
-                disable fork;
+    // Wait on sampled readiness without nested forks, which can crash XSim
+    // when multiple instances of the interface are elaborated (observed in 2026.2).
+    task automatic wait_ready(output bit _timeout, input int TIMEOUT=0);
+        _timeout = 1'b0;
+        if (TIMEOUT <= 0) begin
+            wait (cb.ready);
+        end else begin
+            // The last clock event expires the timeout.
+            repeat (TIMEOUT) begin
+                if (cb.ready === 1'b1) return;
+                @(cb);
             end
-        join
-        _timeout = __timeout;
+            _timeout = 1'b1;
+        end
     endtask
 
     task pulse(input int cycles=1);
