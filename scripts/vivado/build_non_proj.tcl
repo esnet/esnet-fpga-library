@@ -153,6 +153,11 @@ while {$i < $argc} {
     }
 }
 
+# The driver has consumed its arguments. Vivado's lazily loaded compiler
+# also reads Tcl's global argv and treats -hook_tcl as a help option.
+set ::argv {}
+set ::argc 0
+
 # -------------------------------
 # Helpers
 # -------------------------------
