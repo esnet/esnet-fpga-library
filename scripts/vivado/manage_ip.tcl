@@ -150,6 +150,18 @@ if {$PHASE == "create_proj"} {
         sw_driver {
             reset_target -quiet {sw_driver} [get_ips]
             generate_target {sw_driver} [get_ips]
+            if {[regexp {^2026\.2(\.|$)} [version -short]]} {
+                set repair_script [file join [file dirname [info script]] restore_vitisnetp4_externs.py]
+                foreach ip [get_ips] {
+                    if {[get_property IPDEF $ip] ne "xilinx.com:ip:vitis_net_p4:3.0"} {
+                        continue
+                    }
+                    # The simulation target emits the RTL register map and extern descriptors.
+                    generate_target simulation $ip
+                    set ip_dir [file dirname [get_property IP_FILE $ip]]
+                    exec python3 $repair_script $ip_dir >@stdout 2>@stderr
+                }
+            }
         }
         synth {
             set ip_runs {}
